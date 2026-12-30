@@ -1,0 +1,9 @@
+/assets/
+/dist/
+/work/
+*.mp4
+*.png
+*.gif
+*.exe
+*.zip
+__pycache__/
