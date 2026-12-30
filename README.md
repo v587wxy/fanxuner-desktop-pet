@@ -1,6 +1,10 @@
-﻿# 梵醺儿桌宠 v0.2
+# 梵醺儿桌宠 v0.2
 
 Windows 透明桌宠。C# WinForms 使用 UpdateLayeredWindow 显示逐像素透明窗口，102 张 PNG 和时间表嵌入单个 EXE。运行时无需 Python。程序不联网，不添加开机启动项。
+
+[免费下载 Windows 便携包](https://github.com/v587wxy/fanxuner-desktop-pet/releases/download/v0.2/Fanxuner-v0.2-win-x64.zip) · [查看十个动作](https://github.com/v587wxy/fanxuner-desktop-pet/releases/tag/v0.2)
+
+本项目为同人三创。美术与动画素材原作者为 YouTube 的 마나필요（manapilyo）。原视频 https://www.youtube.com/watch?v=jc680xCXfMw 。代码采用 MIT 许可证，角色、美术、动画和预览图不在 MIT 授权范围内。
 
 ## 操作
 
@@ -19,7 +23,7 @@ Windows 透明桌宠。C# WinForms 使用 UpdateLayeredWindow 显示逐像素透
 
 ## 构建
 
-仓库只含代码和时间表。请自备有权使用的素材，分享含动画的版本前请确认分发授权。
+自行构建时请自备有权使用的素材，分享含动画的版本前请确认分发授权。
 
 在根目录放置唯一的 MP4。提取脚本针对《脸颊肥嘟嘟的坨坨脸Q版梵醺儿》这一剪辑版本编写，1920×1080、24 fps、786 帧。时间轴或构图不同会导致提取错误。建议使用 Python 3.11 和系统 .NET Framework 自带的 64 位 C# 编译器。在 PowerShell 中运行以下命令。
 

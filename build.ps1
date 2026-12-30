@@ -21,7 +21,7 @@ $pack = {
     try {
         $zip = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create, $true, [Text.Encoding]::UTF8)
         try {
-            foreach ($file in 'dist\Fanxuner-v0.2.exe','使用说明.txt') {
+            foreach ($file in 'dist\Fanxuner-v0.2.exe','使用说明.txt','LICENSE') {
                 [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $root $file), (Split-Path $file -Leaf))
             }
         } finally { $zip.Dispose() }

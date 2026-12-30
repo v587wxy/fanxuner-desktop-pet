@@ -6,5 +6,5 @@
 随机待机默认开启，每 8～15 秒换一次动作。单次动作结束后自动回到闭眼摇晃。
 位置、尺寸和随机开关保存在 %LOCALAPPDATA%\Fanxuner\settings.txt。
 无需安装 Python。程序不联网、不设置开机启动，未签名。
-动画来源《脸颊肥嘟嘟的坨坨脸Q版梵醺儿》。公开分享前请确认素材授权。
+本项目为同人三创。美术与动画素材原作者为 YouTube 的 마나필요（manapilyo）。原视频 https://www.youtube.com/watch?v=jc680xCXfMw 。代码采用 MIT 许可证，角色、美术、动画和预览图不在 MIT 授权范围内。
 源码 https://github.com/v587wxy/fanxuner-desktop-pet
