@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
@@ -8,7 +9,7 @@ using System.Runtime.InteropServices;
 using System.Reflection;
 using System.Collections.Generic;
 
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
 [assembly: AssemblyProduct("梵醺儿桌宠")]
 class Pet : Form {
     [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -25,12 +26,47 @@ class Pet : Form {
         get { var cp=base.CreateParams; cp.ExStyle |= 0x80000 | 0x80; return cp; }
     }
     protected override bool ShowWithoutActivation { get { return true; } }
-    // Source time is measured in 1/24 second ticks, including held frames.
-    readonly int[][] clips={
-        new[]{4,5,6,6,6,6,10,10,12,12,14,14},
-        new[]{407,410,413,416,419,422,425,428},
-        new[]{670,670,670,670,674,674,674,677,677,677,677,681,681,681,684,684,684}
-    };
+    class Clip {
+        public string Name;
+        public bool Loop;
+        public int[] Frames;
+        public Clip(string line){
+            var fields=line.Split(' ');
+            Name=fields[0]; Loop=fields[1]=="loop";
+            var frames=new List<int>();
+            for(int i=2;i<fields.Length;i++){
+                var pair=fields[i].Split(':');
+                int id=int.Parse(pair[0]), count=int.Parse(pair[1]);
+                for(int j=0;j<count;j++) frames.Add(id);
+            }
+            Frames=frames.ToArray();
+        }
+    }
+    readonly List<Clip> clips=new List<Clip>();
+    readonly Random random=new Random();
+    readonly Queue<int> loaded=new Queue<int>();
+    readonly string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Fanxuner","settings.txt");
+    int nextChange, cursorIndex, drinks;
+    bool automatic=true;
+    readonly Stopwatch sinceDrink=new Stopwatch();
+    readonly int[] widths={208,260,312,416,520};
+    void Restore(){
+        try {
+            if(!File.Exists(settings))return;
+            string[] a=File.ReadAllLines(settings);
+            if(a.Length!=4)return;
+            int x=int.Parse(a[0]),y=int.Parse(a[1]),w=int.Parse(a[2]);
+            if(Array.IndexOf(widths,w)<0)return;
+            width=w; automatic=a[3]=="True";
+            Bounds=new Rectangle(Clamp(new Point(x,y)),new Size(w,w*10/13));
+        } catch(IOException){} catch(UnauthorizedAccessException){} catch(FormatException){} catch(OverflowException){}
+    }
+    void Save(){
+        try{
+            Directory.CreateDirectory(Path.GetDirectoryName(settings));
+            File.WriteAllLines(settings,new[]{Left.ToString(),Top.ToString(),width.ToString(),automatic.ToString()});
+        } catch(IOException){} catch(UnauthorizedAccessException){}
+    }
     readonly Dictionary<int,IntPtr> pictures=new Dictionary<int,IntPtr>();
     readonly Stopwatch clock=new Stopwatch();
     readonly Timer timer=new Timer();
@@ -40,7 +76,7 @@ class Pet : Form {
     bool moving, pressed;
     Point down, start;
     Pet() {
-        Text="梵醺儿 · v0.1";
+        Text="梵醺儿 · v0.2";
         AutoScaleMode=AutoScaleMode.None;
         FormBorderStyle=FormBorderStyle.None;
         ShowInTaskbar=false; TopMost=true;
@@ -48,20 +84,32 @@ class Pet : Form {
         var area=Screen.PrimaryScreen.WorkingArea;
         Bounds=new Rectangle(area.Right-width-36,area.Bottom-width*10/13-12,width,width*10/13);
         menu.Font=new Font("Microsoft YaHei UI",10);
-        string[] names={"闭眼摇晃","螺旋眼","歪头晃动"};
-        for(int i=0;i<3;i++){
+        Restore();
+        using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("clips.txt"))){
+            string row;
+            while((row=reader.ReadLine())!=null)
+                if(row.Trim().Length>0) clips.Add(new Clip(row.Trim()));
+        }
+        for(int i=0;i<clips.Count;i++){
             int index=i;
-            menu.Items.Add(names[i],null,delegate{Play(index);});
+            menu.Items.Add(clips[i].Name,null,delegate{SelectClip(index);});
         }
         menu.Items.Add(new ToolStripSeparator());
+        var shuffle=new ToolStripMenuItem("随机待机"){Checked=automatic};
+        shuffle.Click+=delegate{
+            automatic=!automatic; shuffle.Checked=automatic;
+            nextChange=(int)clock.ElapsedMilliseconds+random.Next(8000,15001);
+            Save();
+        };
+        menu.Items.Add(shuffle);
         var resize=new ToolStripMenuItem("大小");
-        foreach(int w in new[]{208,260,312,416,520}){
+        foreach(int w in widths){
             int value=w;
             resize.DropDownItems.Add(w+" px",null,delegate{
                 var anchor=new Point(Left+Width/2,Bottom);
                 width=value; ClearFrames();
                 Bounds=new Rectangle(Clamp(new Point(anchor.X-width/2,anchor.Y-width*10/13)),new Size(width,width*10/13));
-                last=-1; Render();
+                last=-1; Render(); Save();
             });
         }
         menu.Items.Add(resize);
@@ -72,7 +120,7 @@ class Pet : Form {
         };
         menu.Items.Add(pause);
         menu.Opening+=delegate{
-            for(int i=0;i<3;i++) ((ToolStripMenuItem)menu.Items[i]).Checked=i==mode;
+            for(int i=0;i<clips.Count;i++) ((ToolStripMenuItem)menu.Items[i]).Checked=i==mode;
             pause.Checked=!clock.IsRunning;
             foreach(ToolStripMenuItem item in resize.DropDownItems) item.Checked=item.Text==width+" px";
         };
@@ -87,11 +135,30 @@ class Pet : Form {
         return new Point(Math.Max(a.Left,Math.Min(p.X,a.Right-width)),
                          Math.Max(a.Top,Math.Min(p.Y,a.Bottom-width*10/13)));
     }
-    void Play(int index){mode=index;clock.Restart();timer.Start();Render();}
-    void ClearFrames(){foreach(var h in pictures.Values) DeleteObject(h);pictures.Clear();}
-    void Render(){
-        var seq=clips[mode];
-        int id=seq[(clock.ElapsedMilliseconds*24/1000/(mode==1?3:1))%seq.Length];
+    void SelectClip(int index){cursorIndex=index; Play(index);}
+    void Play(int index){
+        mode=index; nextChange=random.Next(8000,15001);
+        clock.Restart();timer.Start();Render();
+    }
+    void Drink(){
+        if(sinceDrink.ElapsedMilliseconds>30000)drinks=0;
+        sinceDrink.Restart();
+        var order=new[]{5,7,8,9};
+        SelectClip(order[drinks]);
+        drinks=(drinks+1)%order.Length;
+    }
+    void ClearFrames(){foreach(var h in pictures.Values) DeleteObject(h);pictures.Clear();loaded.Clear();}
+    void Render(){RenderAt(clock.ElapsedMilliseconds);}
+    void RenderAt(long elapsed){
+        var clip=clips[mode];
+        long tick=elapsed*24/1000;
+        if(!clip.Loop && tick>=clip.Frames.Length){Play(0);return;}
+        if(automatic && elapsed>=nextChange && !pressed && !menu.Visible){
+            int index=random.Next(clips.Count-1);
+            if(index>=mode) index++;
+            cursorIndex=index; Play(index);return;
+        }
+        int id=clip.Frames[tick%clip.Frames.Length];
         if(id==last) return;
         var size=new Size(width,width*10/13);
         if(!pictures.ContainsKey(id)){
@@ -103,6 +170,12 @@ class Pet : Form {
                     g.PixelOffsetMode=PixelOffsetMode.Half;
                     g.DrawImage(img,new Rectangle(Point.Empty,size));
                 }
+                // Bound native bitmap memory, even at the largest window size.
+                if(loaded.Count>=28){
+                    int victim=loaded.Dequeue();
+                    DeleteObject(pictures[victim]);pictures.Remove(victim);
+                }
+                loaded.Enqueue(id);
                 pictures[id]=bmp.GetHbitmap(Color.FromArgb(0));
             }
         }
@@ -129,7 +202,10 @@ class Pet : Form {
         if(e.Button==MouseButtons.Right){menu.Show(Cursor.Position);return;}
         if(e.Button!=MouseButtons.Left || !pressed) return;
         pressed=false;Capture=false;
-        if(!moving) Play((mode+1)%3);
+        if(moving){ Save();return; }
+        // The cups and counter stay clickable even as foreground props change.
+        if(e.Y>=Height*77/100) Drink();
+        else SelectClip((cursorIndex+1)%clips.Count);
     }
     [STAThread] static void Main(){
         SetProcessDPIAware();
